@@ -1,0 +1,12 @@
+python-dotenv
+httpx
+pypdf
+langdetect
+PyMuPDF
+Pillow
+pytesseract
+ollama
+opencv-python
+numpy
+flask
+flask-cors

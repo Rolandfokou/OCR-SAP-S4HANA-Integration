@@ -1,0 +1,28 @@
+# Secrets
+.env
+*.env
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Node
+node_modules/
+dist/
+
+# Données & uploads
+uploads/
+json_output/
+2022.03/
+test3_images/
+
+# Docker
+.dockerignore
+
+*.pdf
+Sycotec/
+
+# Secrets
+.env
+*.env

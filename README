@@ -1,0 +1,233 @@
+# 🔍 OCR-SAP-S4HANA-Integration
+
+Ein intelligentes OCR-System, das strukturierte Daten automatisch aus Rechnungs-PDFs extrahiert und über die AIM-Plattform (Accounts Payable Invoice Management) in SAP S/4HANA On-Premise integriert.
+
+Dieses System wurde eigenständig während eines Praktikums in einem deutschen Unternehmen entwickelt und ersetzt die manuelle Rechnungserfassung durch die Kombination von Computer Vision, lokalem LLM-Inference und SAP-Integration.
+
+---
+
+## 🧠 Funktionsweise
+
+```
+Rechnungs-PDF
+      │
+      ▼
+┌─────────────────────────────────────┐
+│  1. PDF-Typ-Erkennung               │
+│     Nativer Text? → Tesseract OCR   │
+│     Gescanntes Bild? → Vision-Modus │
+└─────────────────┬───────────────────┘
+                  │
+                  ▼
+┌─────────────────────────────────────┐
+│  2. Ollama LLM (Mistral)            │
+│     Extrahiert strukturierte Felder │
+│     Unterstützt Deutsch & Englisch  │
+└─────────────────┬───────────────────┘
+                  │
+                  ▼
+┌─────────────────────────────────────┐
+│  3. Nachverarbeitung                │
+│     Datumsformatierung (SAP-Format) │
+│     IBAN → Kontonummer              │
+│     Währungsnormalisierung          │
+└─────────────────┬───────────────────┘
+                  │
+                  ▼
+┌─────────────────────────────────────┐
+│  4. PDF-Annotation                  │
+│     Bounding Boxes im PDF           │
+│     Klick-zum-Ausfüllen-Links       │
+└─────────────────┬───────────────────┘
+                  │
+                  ▼
+        REST-API (Flask)
+                  │
+                  ▼
+        SAP S/4HANA über AIM
+```
+
+---
+
+## ✨ Funktionen
+
+- **Duale OCR-Strategie**: native PDF-Textextraktion (pypdf) + Tesseract OCR für gescannte Dokumente
+- **Lokales LLM-Inference** über Ollama (Mistral) — keine Daten verlassen das Netzwerk
+- **Zweisprachige Unterstützung**: Verarbeitung deutscher und englischer Rechnungen mit automatischer Spracherkennung
+- **Visuelle Annotation**: extrahierte Felder werden direkt im PDF mit Bounding Boxes hervorgehoben
+- **Klick-zum-Ausfüllen**: interaktive PDF-Links ordnen Wörter den Formularfeldern zu
+- **SAP-kompatible Ausgabe**: Datumsformat `TT.MM.JJJJ`, Beträge im deutschen Dezimalformat
+- **REST-API** nach dem AIM/Rossum-API-Vertrag für nahtlose SAP-Integration
+- **Long Polling**: der Endpunkt `/annotations/{id}` hält die Verbindung offen bis die Verarbeitung abgeschlossen ist
+- **React-Frontend** (in `User_Interface/`) zum Hochladen und Überprüfen von Dokumenten
+
+---
+
+## 🛠️ Technologie-Stack
+
+| Schicht | Technologie |
+|---------|------------|
+| Backend | Python 3.11+, Flask, Flask-CORS |
+| OCR | Tesseract OCR, PyMuPDF (fitz), Pillow, OpenCV |
+| LLM | Ollama (lokal), Mistral-Modell |
+| PDF-Verarbeitung | pypdf, PyMuPDF |
+| Spracherkennung | langdetect |
+| Frontend | React, Vite |
+| Integration | SAP S/4HANA On-Premise über AIM |
+
+---
+
+## 📋 Voraussetzungen
+
+- Python 3.11+
+- Node.js 18+ (für das Frontend)
+- [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) lokal installiert
+- [Ollama](https://ollama.ai/) läuft lokal mit einem heruntergeladenen Mistral-Modell
+
+---
+
+## ⚙️ Installation
+
+### 1. Repository klonen
+
+```bash
+git clone https://github.com/Rolandfokou92/OCR-SAP-S4HANA-Integration.git
+cd OCR-SAP-S4HANA-Integration
+```
+
+### 2. Python-Abhängigkeiten installieren
+
+```bash
+pip install -r requirements.txt
+```
+
+### 3. Umgebungsvariablen konfigurieren
+
+```bash
+cp .env.example .env
+```
+
+`.env` mit eigenen Werten befüllen:
+
+```env
+OLLAMA_API_URL=http://IHR_OLLAMA_SERVER:11434
+OLLAMA_MODEL=mistral-small3.2:latest
+```
+
+### 4. Tesseract-Pfad konfigurieren
+
+In `main1.py` diese Zeile an die eigene Tesseract-Installation anpassen:
+
+```python
+pytesseract.pytesseract.tesseract_cmd = r'C:\Pfad\zu\tesseract.exe'
+```
+
+Unter Linux/Mac ist Tesseract in der Regel systemweit verfügbar und diese Zeile kann entfernt werden.
+
+### 5. Ollama-Modell herunterladen
+
+```bash
+ollama pull mistral-small3.2:latest
+```
+
+### 6. Frontend installieren und starten (optional)
+
+```bash
+cd User_Interface
+npm install
+npm run dev
+```
+
+---
+
+## 🚀 API starten
+
+```bash
+python main1.py
+```
+
+Die API startet auf `http://0.0.0.0:5000`.
+
+---
+
+## 📡 API-Endpunkte
+
+| Methode | Endpunkt | Beschreibung |
+|---------|----------|--------------|
+| `POST` | `/queues/{id}/upload/{dateiname}` | PDF-Rechnung hochladen (Raw Body) |
+| `POST` | `/queues/{id}/upload` | Upload über Multipart-Formular |
+| `GET` | `/annotations/{id}` | Extraktionsergebnisse abrufen (Long Polling) |
+| `PUT` | `/annotations/{id}` | Annotation manuell aktualisieren |
+| `GET` | `/documents/{id}/content` | Annotiertes PDF herunterladen |
+| `GET` | `/documents/{id}/status` | Verarbeitungsstatus prüfen |
+| `POST` | `/auth/login` | Simulierter Login (AIM-kompatibel) |
+
+### Beispiel: Rechnung hochladen
+
+```bash
+curl -X POST http://localhost:5000/queues/139130/upload/rechnung.pdf \
+  --data-binary @rechnung.pdf \
+  -H "Content-Type: application/pdf"
+```
+
+### Beispiel: Extrahierte Daten abrufen
+
+```bash
+curl http://localhost:5000/annotations/{annotation_id}
+```
+
+Antwort:
+
+```json
+{
+  "status": "exported",
+  "content": [
+    { "schema_id": "invoice_id", "value": "9500002936" },
+    { "schema_id": "date_issue", "value": "09.04.2025" },
+    { "schema_id": "amount_due", "value": "23800,00" },
+    { "schema_id": "currency", "value": "EUR" }
+  ]
+}
+```
+
+---
+
+## 🗂️ Extrahierte Felder
+
+| Feld | SAP Schema-ID | Beschreibung |
+|------|--------------|--------------|
+| Rechnungsnummer | `invoice_id` | Eindeutige Rechnungskennung |
+| Belegdatum | `date_issue` | Format `TT.MM.JJJJ` |
+| Bestellnummern | `order_id` | Ein Eintrag pro Bestellnummer |
+| USt-IdNr. | `sender_vat_id` | Umsatzsteuer-ID des Ausstellers |
+| IBAN | `iban` | Bankverbindung (IBAN) |
+| Kontonummer | `account_num` | Letzte 8 Stellen der IBAN |
+| Endbetrag | `amount_due` | Gesamtbetrag der Rechnung |
+| Währung | `currency` | EUR, USD usw. |
+| Mehrwertsteuerbetrag | `amount_total_tax` | Steuerbetrag |
+| Mehrwertsteuersatz | `tax_detail_rate` | Steuerprozentsatz |
+| Dokumententyp | `document_type` | `tax_invoice` oder `other` |
+
+---
+
+## 🔒 Sicherheitshinweise
+
+- Die `.env`-Datei ist von der Versionskontrolle ausgeschlossen — niemals Zugangsdaten einchecken
+- Ollama läuft **lokal**: Rechnungsdaten verlassen das interne Netzwerk nicht
+- Während des normalen Betriebs werden keine externen KI-API-Aufrufe durchgeführt
+
+---
+
+## 👤 Autor
+
+**Roland Fokou**
+Softwareentwickler — Praktikumsprojekt
+Hochschule RheinMain
+
+[GitHub](https://github.com/Rolandfokou92)
+
+---
+
+## 📄 Lizenz
+
+Dieses Projekt wurde im Rahmen eines Praktikums entwickelt. Alle Rechte vorbehalten.
